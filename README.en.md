@@ -8,7 +8,7 @@
 
 Claude Code · Codex · Grok · Cursor
 
-[中文](README.md) · [Install](#install) · [Try it offline](#try-it-offline) · [User guide in Chinese](docs/guide.md) · [Contribute](CONTRIBUTING.md) · [MIT](LICENSE)
+[中文](README.md) · [Install](#install) · [Multi-agent collaboration](#multi-agent-collaboration) · [Try it offline](#try-it-offline) · [User guide in Chinese](docs/guide.md) · [Contribute](CONTRIBUTING.md) · [MIT](LICENSE)
 
 </div>
 
@@ -73,6 +73,134 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1
 The installer links `zk` into the user-level skills directories under `~/.claude`, `~/.agents` and `~/.cursor`. It replaces existing links with the same name and skips ordinary directories. Keep the checkout in place. Windows junctions have yet to be tested on a Windows machine.
 
 Update the files in place to update the linked skill. Rerun the installer if you move the checkout. To uninstall, remove only the links pointing to this checkout. [Detailed instructions in Chinese](docs/guide.md#安装与维护).
+
+## Multi-agent collaboration
+
+Use one lead session per project. With **one tool**, ask the lead to delegate to its own subagents. **Across providers**, the lead also needs access to their command-line tools. Installing ZK links the skill. Each tool supplies its own models, accounts and usage limits.
+
+### Prepare a practice repository
+
+Choose either example. You need the [Codex CLI](https://developers.openai.com/codex/cli/), Python 3 and Git. Run these commands in a new, empty folder outside Skillbox. The demo identity applies only to this repository. Use a fresh folder for each example.
+
+```sh
+git init
+git config --local user.name "ZK Demo"
+git config --local user.email "zk-demo@example.invalid"
+git commit --allow-empty -m "Initialize the ZK exercise"
+```
+
+### Option 1 · Codex only
+
+Run `codex` in the practice folder and sign in. No model file is required. Send these two messages **separately in the same chat**. Keep the Chinese commands as written.
+
+**First, check readiness.** Confirm that your session can [delegate to subagents](https://developers.openai.com/codex/subagents/) and that each has a separate assignment.
+
+```text
+$zk 检查 Implement slugify(text) in Python. Trim whitespace, lowercase the text
+and replace each run of whitespace with one hyphen.
+本次模型：Use Codex only. Lead the work and plan two parallel subagents.
+A owns src/slug.py. B owns tests/test_slug.py, imports slugify from src.slug
+and writes two unittest cases.
+Test that "  Hello   ZK  " becomes "hello-zk" and an empty string stays empty.
+Check concurrency, available models and permissions. Choose a different model
+for read-only review and label it a same-provider review.
+Report the plan and any gaps. Wait for my approval.
+```
+
+**Then start work.** Resolve any missing subagent or review capability before sending this message.
+
+```text
+$zk 开工 Launch A and B as agreed. Limit changes to the implementation, tests
+and task records in the practice repository. Run local tests, commit this work
+and arrange read-only review. Do not push or deploy.
+When both agents finish, inspect the diff, run both tests in tests/ and report
+each agent's actual output and the review findings.
+```
+
+### Option 2 · Codex leads, Claude Code implements, Grok reviews
+
+**1. Prepare the CLIs.** Install [Claude Code](https://code.claude.com/docs/en/quickstart) and [Grok Build](https://docs.grok.com/build/overview). Check them in the terminal where you will start Codex. If needed, sign in with [`codex login`](https://developers.openai.com/codex/cli/reference/), [`claude auth login`](https://code.claude.com/docs/en/cli-reference) or [`grok login`](https://docs.grok.com/build/cli/reference).
+
+```sh
+codex login status
+claude auth status --text
+grok models
+```
+
+**2. Assign roles.** For a one-off run, skip the file and append the assignments below to the check message in step 3, prefixed with `本次模型：`. To keep these assignments, go to the Skillbox repository root and copy the [configuration template](zk/模型.示例.md). If you already have a configuration, skip the copy and merge just the rules you need.
+
+macOS / Linux
+
+```sh
+mkdir -p "$HOME/.zk"
+if [ ! -e "$HOME/.zk/模型.md" ]; then
+  cp -n zk/模型.示例.md "$HOME/.zk/模型.md"
+fi
+```
+
+Windows PowerShell
+
+```powershell
+New-Item -ItemType Directory -Force -Path "$HOME\.zk" | Out-Null
+if (-not (Test-Path -LiteralPath "$HOME\.zk\模型.md")) {
+    Copy-Item -LiteralPath ".\zk\模型.示例.md" -Destination "$HOME\.zk\模型.md"
+}
+```
+
+Open `~/.zk/模型.md` (`%USERPROFILE%\.zk\模型.md` on Windows). For a new configuration, replace the template with the following Markdown and save it as UTF-8. Keep credentials out of this file.
+
+```markdown
+# ZK model assignments
+- The current Codex session delegates, merges, verifies and resolves review findings.
+- Claude Code implements in a separate Git worktree using sonnet at medium effort.
+- A Codex subagent writes tests only in the tests directory.
+- Grok CLI performs an independent read-only review on a separate clone.
+- Report exact models and effort levels during the check. Ask before changing models
+  if a model is unavailable or quota runs out.
+```
+
+[Assignment rules](zk/models.md) look first for `本次模型` in the current message, then project rules, then the local file, and finally defaults.
+
+**3. Return to the practice repository.** Run `codex` and send this first message in chat.
+
+```text
+$zk 检查 Use the configured roles. Claude Code implements slugify(text) in
+src/slug.py. Trim whitespace, lowercase the text and replace each run of
+whitespace with one hyphen. A Codex subagent imports slugify from
+src.slug and writes two unittest cases in tests/test_slug.py for
+"  Hello   ZK  " becoming "hello-zk" and "" staying "".
+Grok reviews independently. Report which configuration you read, available
+models and permissions, what each provider will receive and potential charges.
+Wait before delegating.
+```
+
+**4. Approve the run** only after checking what you can share and what calls may cost. Send this in the same chat.
+
+```text
+$zk 开工 I approve model calls, isolated worktrees and clones, code, tests,
+task records, local merges and commits for this exercise only.
+Share only exercise materials. Do not push or deploy.
+First have Claude Code and Grok each run git log -1 --oneline read-only.
+Verify both report the initial commit before assigning implementation and tests.
+After merging, run the tests and send Grok the commit range and review packet.
+Wait for written findings, address them and retest.
+```
+
+### Verify the delegation
+
+- **Codex only.** Use [`/subagents`](https://developers.openai.com/codex/subagents/) in the Codex CLI to inspect running subagent threads.
+- **Across providers.** Compare the initial commit IDs returned by the two CLIs and look for Grok’s written review.
+- In either setup, send `$zk 进度` to check each agent’s model, working directory, status and deliverables. Progress, acceptance records and review notes go in `docs/交接/` by default.
+
+Rerun the tests from the practice repository root. On Windows, you can replace `python3` with `py -3`.
+
+```sh
+python3 -B -m unittest discover -s tests -v
+```
+
+Expect `Ran 2 tests` and `OK`. If you see `Ran 0 tests`, check that the test file and test method names start with `test_`.
+
+If an external tool cannot run a command, check the lead's CLI path, login and permissions. A missing independent review must be reported as incomplete. [Review rules](zk/stages/develop.md#复核怎么接)
 
 ## Try it offline
 
