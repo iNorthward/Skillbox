@@ -1,0 +1,5 @@
+interface:
+  display_name: "重任务总控"
+  short_description: "讨论、定稿、开工检查、开发、复核、交接"
+policy:
+  allow_implicit_invocation: false
